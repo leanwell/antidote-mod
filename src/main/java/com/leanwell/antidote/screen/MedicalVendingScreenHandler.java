@@ -67,8 +67,19 @@ public class MedicalVendingScreenHandler extends AbstractContainerMenu {
         }
     }
 
+    public static final int EXCHANGE_COPPER_ONE = 1000;
+    public static final int EXCHANGE_COPPER_ALL = 1001;
+    public static final int EXCHANGE_IRON_ONE = 1002;
+    public static final int EXCHANGE_IRON_ALL = 1003;
+    public static final int EXCHANGE_GOLD_ONE = 1004;
+    public static final int EXCHANGE_GOLD_ALL = 1005;
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id >= EXCHANGE_COPPER_ONE && id <= EXCHANGE_GOLD_ALL) {
+            return handleExchangeButton(player, id);
+        }
+
         VendingProduct product = VendingCatalog.get(id);
         if (product == null) return false;
 
@@ -107,6 +118,68 @@ public class MedicalVendingScreenHandler extends AbstractContainerMenu {
         }
 
         return false;
+    }
+
+    private boolean handleExchangeButton(Player player, int id) {
+        com.leanwell.antidote.config.AntidoteConfig config = com.leanwell.antidote.config.AntidoteConfigManager.getConfig();
+        com.leanwell.antidote.config.AntidoteConfig.ExchangeConfig ex = config != null && config.exchange != null
+            ? config.exchange
+            : new com.leanwell.antidote.config.AntidoteConfig.ExchangeConfig();
+
+        Item ingotItem;
+        int costPerEmerald;
+        boolean exchangeAll = (id % 2 == 1);
+
+        switch (id) {
+            case EXCHANGE_COPPER_ONE, EXCHANGE_COPPER_ALL -> {
+                ingotItem = Items.COPPER_INGOT;
+                costPerEmerald = Math.max(1, ex.copperPerEmerald);
+            }
+            case EXCHANGE_IRON_ONE, EXCHANGE_IRON_ALL -> {
+                ingotItem = Items.IRON_INGOT;
+                costPerEmerald = Math.max(1, ex.ironPerEmerald);
+            }
+            case EXCHANGE_GOLD_ONE, EXCHANGE_GOLD_ALL -> {
+                ingotItem = Items.GOLD_INGOT;
+                costPerEmerald = Math.max(1, ex.goldPerEmerald);
+            }
+            default -> {
+                return false;
+            }
+        }
+
+        boolean isCreative = player.hasInfiniteMaterials();
+        int available = countPlayerItem(player, ingotItem);
+        int emeraldsToGive;
+        if (isCreative) {
+            emeraldsToGive = exchangeAll ? 64 : 1;
+        } else {
+            emeraldsToGive = exchangeAll ? (available / costPerEmerald) : (available >= costPerEmerald ? 1 : 0);
+        }
+
+        if (emeraldsToGive <= 0) {
+            return false;
+        }
+
+        if (!isCreative) {
+            deductPlayerItem(player, ingotItem, emeraldsToGive * costPerEmerald);
+        }
+
+        int remaining = emeraldsToGive;
+        while (remaining > 0) {
+            int stackCount = Math.min(64, remaining);
+            ItemStack emeraldStack = new ItemStack(Items.EMERALD, stackCount);
+            if (!player.getInventory().add(emeraldStack)) {
+                player.level().addFreshEntity(new ItemEntity(
+                    player.level(), player.getX(), player.getY(), player.getZ(), emeraldStack
+                ));
+            }
+            remaining -= stackCount;
+        }
+
+        this.broadcastChanges();
+        playDispenseAudio(player);
+        return true;
     }
 
     private void playDispenseAudio(Player player) {

@@ -159,17 +159,36 @@ public class AntidoteCommand {
                     .then(Commands.literal("status")
                         .executes(context -> {
                             int ticks = com.leanwell.antidote.world.WanderingMonkSpawner.getElapsedCycleTicks();
-                            float chance = com.leanwell.antidote.world.WanderingMonkSpawner.getCumulativeChance(ticks);
+                            double rate = com.leanwell.antidote.world.WanderingMonkSpawner.getSpawnRateMultiplier();
+                            float chance = com.leanwell.antidote.world.WanderingMonkSpawner.getEffectiveCumulativeChance();
                             float threshold = com.leanwell.antidote.world.WanderingMonkSpawner.getCycleThreshold();
                             int totalSecs = ticks / 20;
                             int mins = totalSecs / 60;
                             int secs = totalSecs % 60;
                             context.getSource().sendSuccess(() -> Component.literal(String.format(
-                                "Wandering Monk Spawner: %dm %02ds (%d ticks) | Cumulative Chance: %.1f%% | Target Threshold: %.1f%%",
-                                mins, secs, ticks, chance * 100.0F, threshold * 100.0F
+                                "Wandering Monk Spawner: %dm %02ds (%d ticks) | Rate: %.2fx | Cumulative Chance: %.1f%% | Target Threshold: %.1f%%",
+                                mins, secs, ticks, rate, chance * 100.0F, threshold * 100.0F
                             )), false);
                             return 1;
                         })
+                    )
+                    .then(Commands.literal("rate")
+                        .then(Commands.argument("multiplier", DoubleArgumentType.doubleArg(0.0, 100.0))
+                            .executes(context -> {
+                                double rate = DoubleArgumentType.getDouble(context, "multiplier");
+                                AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+                                if (cfg.wanderingMonk == null) {
+                                    cfg.wanderingMonk = new AntidoteConfig.WanderingMonkConfig();
+                                }
+                                cfg.wanderingMonk.spawnRateMultiplier = rate;
+                                saveAndSync(context.getSource().getServer());
+                                String msg = rate <= 0.0
+                                    ? "Wandering Monk natural spawning disabled (rate = 0.00x)."
+                                    : String.format("Wandering Monk spawn rate set to %.2fx.", rate);
+                                context.getSource().sendSuccess(() -> Component.literal(msg), true);
+                                return 1;
+                            })
+                        )
                     )
                     .then(Commands.literal("reset")
                         .executes(context -> {

@@ -31,11 +31,23 @@ public class AntidoteConfig {
         public double maxDiscountPercent = 60.0;
     }
 
+    public static class WanderingMonkConfig {
+        public double spawnRateMultiplier = 1.0;
+    }
+
+    public static class ExchangeConfig {
+        public int copperPerEmerald = 16;
+        public int ironPerEmerald = 4;
+        public int goldPerEmerald = 2;
+    }
+
     public AntidotesConfig antidotes = new AntidotesConfig();
     public GodAntidoteConfig godAntidote = new GodAntidoteConfig();
     public IngredientsConfig ingredients = new IngredientsConfig();
     public CategoryMultiplierConfig godTierItems = new CategoryMultiplierConfig();
     public RaidDiscountConfig raidDiscount = new RaidDiscountConfig();
+    public WanderingMonkConfig wanderingMonk = new WanderingMonkConfig();
+    public ExchangeConfig exchange = new ExchangeConfig();
 
     public int getAntidoteEmeraldCost() {
         int base = antidotes != null ? antidotes.baseEmeraldCost : 48;

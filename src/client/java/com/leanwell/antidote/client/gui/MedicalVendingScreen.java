@@ -31,7 +31,8 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         ANTIDOTES,
         INGREDIENTS,
         GOD_TIER,
-        LIBRARY
+        LIBRARY,
+        EXCHANGE
     }
 
     private ActiveTab activeTab = ActiveTab.ANTIDOTES;
@@ -47,6 +48,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
     private Button storeBuyButton;
     private Button libraryBuyButton;
     private EditBox searchBox;
+    private final List<Button> exchangeButtons = new ArrayList<>();
 
     public MedicalVendingScreen(MedicalVendingScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title, 256, 230);
@@ -67,28 +69,33 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 8, tabY, 52, 16).build());
+        }).bounds(this.leftPos + 8, tabY, 46, 16).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Ingredients"), b -> {
             this.activeTab = ActiveTab.INGREDIENTS;
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 62, tabY, 62, 16).build());
+        }).bounds(this.leftPos + 56, tabY, 56, 16).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("God Tier"), b -> {
             this.activeTab = ActiveTab.GOD_TIER;
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 126, tabY, 50, 16).build());
+        }).bounds(this.leftPos + 114, tabY, 44, 16).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Library"), b -> {
             this.activeTab = ActiveTab.LIBRARY;
             this.libraryScrollOffset = 0;
             this.selectedLibraryIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 178, tabY, 48, 16).build());
+        }).bounds(this.leftPos + 160, tabY, 38, 16).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Exchange"), b -> {
+            this.activeTab = ActiveTab.EXCHANGE;
+            updateButtonVisibility();
+        }).bounds(this.leftPos + 200, tabY, 48, 16).build());
 
         // Top-right Real-Time Search Box
         String prevText = this.searchBox != null ? this.searchBox.getValue() : "";
@@ -115,16 +122,57 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             buySelectedLibraryItem();
         }).bounds(this.leftPos + 168, this.topPos + 92, 66, 20).build());
 
+        // Exchange Tab Buttons (3 rows x 2 buttons: Exchange 1, Exchange All)
+        this.exchangeButtons.clear();
+        int[] rowButtonIds = {
+            MedicalVendingScreenHandler.EXCHANGE_COPPER_ONE, MedicalVendingScreenHandler.EXCHANGE_COPPER_ALL,
+            MedicalVendingScreenHandler.EXCHANGE_IRON_ONE, MedicalVendingScreenHandler.EXCHANGE_IRON_ALL,
+            MedicalVendingScreenHandler.EXCHANGE_GOLD_ONE, MedicalVendingScreenHandler.EXCHANGE_GOLD_ALL
+        };
+        for (int row = 0; row < 3; row++) {
+            int rowY = this.topPos + 43 + row * 28;
+            int oneId = rowButtonIds[row * 2];
+            int allId = rowButtonIds[row * 2 + 1];
+
+            Button oneBtn = this.addRenderableWidget(Button.builder(Component.literal("Exchange 1"), b -> {
+                sendExchangeClick(oneId);
+            }).bounds(this.leftPos + 122, rowY, 58, 18).build());
+
+            Button allBtn = this.addRenderableWidget(Button.builder(Component.literal("All"), b -> {
+                sendExchangeClick(allId);
+            }).bounds(this.leftPos + 184, rowY, 56, 18).build());
+
+            this.exchangeButtons.add(oneBtn);
+            this.exchangeButtons.add(allBtn);
+        }
+
         updateButtonVisibility();
+    }
+
+    private void sendExchangeClick(int buttonId) {
+        if (this.minecraft != null && this.minecraft.gameMode != null) {
+            this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, buttonId);
+        }
     }
 
     private void updateButtonVisibility() {
         boolean isLib = this.activeTab == ActiveTab.LIBRARY;
+        boolean isExchange = this.activeTab == ActiveTab.EXCHANGE;
         if (this.storeBuyButton != null) {
-            this.storeBuyButton.visible = !isLib;
+            this.storeBuyButton.visible = !isLib && !isExchange;
         }
         if (this.libraryBuyButton != null) {
             this.libraryBuyButton.visible = isLib;
+        }
+        if (this.searchBox != null) {
+            this.searchBox.visible = !isExchange;
+            this.searchBox.active = !isExchange;
+            if (isExchange) {
+                this.searchBox.setFocused(false);
+            }
+        }
+        for (Button btn : this.exchangeButtons) {
+            btn.visible = isExchange;
         }
     }
 
@@ -245,8 +293,57 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
 
         if (this.activeTab == ActiveTab.LIBRARY) {
             renderLibraryView(graphics, left, top, mouseX, mouseY);
+        } else if (this.activeTab == ActiveTab.EXCHANGE) {
+            renderExchangeView(graphics, left, top);
         } else {
             renderStoreView(graphics, left, top, mouseX, mouseY);
+        }
+    }
+
+    private void renderExchangeView(GuiGraphicsExtractor graphics, int left, int top) {
+        int panelX = left + 8;
+        int panelY = top + 36;
+        int panelWidth = 240;
+        int panelHeight = 92;
+        graphics.fill(RenderPipelines.GUI, panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xFF8B8B8B);
+        drawRecessedPanel(graphics, panelX, panelY, panelWidth, panelHeight);
+
+        AntidoteConfig config = AntidoteConfigManager.getConfig();
+        AntidoteConfig.ExchangeConfig ex = config != null && config.exchange != null
+            ? config.exchange
+            : new AntidoteConfig.ExchangeConfig();
+
+        Item[] ingots = {Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT};
+        int[] costs = {
+            Math.max(1, ex.copperPerEmerald),
+            Math.max(1, ex.ironPerEmerald),
+            Math.max(1, ex.goldPerEmerald)
+        };
+
+        boolean isCreative = this.minecraft != null && this.minecraft.player != null
+            && this.minecraft.player.hasInfiniteMaterials();
+
+        for (int row = 0; row < 3; row++) {
+            int rowY = top + 43 + row * 28;
+            int count = this.minecraft != null && this.minecraft.player != null
+                ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, ingots[row]) : 0;
+            int maxEm = count / costs[row];
+
+            drawRecessedSlot(graphics, panelX + 6, rowY);
+            graphics.item(new ItemStack(ingots[row], Math.min(64, costs[row])), panelX + 7, rowY + 1);
+            graphics.itemDecorations(this.font, new ItemStack(ingots[row], Math.min(64, costs[row])), panelX + 7, rowY + 1);
+
+            drawRecessedSlot(graphics, panelX + 54, rowY);
+            graphics.item(new ItemStack(Items.EMERALD, 1), panelX + 55, rowY + 1);
+
+            if (row * 2 + 1 < this.exchangeButtons.size()) {
+                Button oneBtn = this.exchangeButtons.get(row * 2);
+                Button allBtn = this.exchangeButtons.get(row * 2 + 1);
+                boolean canOne = isCreative || count >= costs[row];
+                oneBtn.active = canOne;
+                allBtn.active = canOne;
+                allBtn.setMessage(Component.literal(isCreative ? "All (+64)" : "All (+" + maxEm + ")"));
+            }
         }
     }
 
@@ -506,7 +603,28 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         int invDia = this.minecraft != null && this.minecraft.player != null
             ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, Items.DIAMOND) : 0;
 
-        if (this.activeTab != ActiveTab.LIBRARY) {
+        if (this.activeTab == ActiveTab.EXCHANGE) {
+            graphics.text(this.font, "Emeralds: " + invEm, 165, this.titleLabelY, 0xFF006600, false);
+
+            AntidoteConfig config = AntidoteConfigManager.getConfig();
+            AntidoteConfig.ExchangeConfig ex = config != null && config.exchange != null
+                ? config.exchange
+                : new AntidoteConfig.ExchangeConfig();
+            Item[] ingots = {Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT};
+            int[] costs = {
+                Math.max(1, ex.copperPerEmerald),
+                Math.max(1, ex.ironPerEmerald),
+                Math.max(1, ex.goldPerEmerald)
+            };
+
+            for (int row = 0; row < 3; row++) {
+                int rowY = 48 + row * 28;
+                int count = this.minecraft != null && this.minecraft.player != null
+                    ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, ingots[row]) : 0;
+                graphics.text(this.font, "->", 42, rowY, 0xFF000000, false);
+                graphics.text(this.font, "(" + count + ")", 85, rowY, count >= costs[row] ? 0xFF006600 : 0xFF555555, false);
+            }
+        } else if (this.activeTab != ActiveTab.LIBRARY) {
             int cardX = 170;
             int cardY = 36;
 
@@ -720,7 +838,9 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         double mouseX = event.x();
         double mouseY = event.y();
 
-        if (this.activeTab == ActiveTab.LIBRARY) {
+        if (this.activeTab == ActiveTab.EXCHANGE) {
+            return super.mouseClicked(event, doubleClick);
+        } else if (this.activeTab == ActiveTab.LIBRARY) {
             int listX = left + 8;
             int listY = top + 36;
             List<MedicalLibrary.RecipeEntry> entries = getFilteredLibraryEntries();
@@ -817,7 +937,9 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (this.activeTab == ActiveTab.LIBRARY) {
+        if (this.activeTab == ActiveTab.EXCHANGE) {
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        } else if (this.activeTab == ActiveTab.LIBRARY) {
             List<MedicalLibrary.RecipeEntry> entries = getFilteredLibraryEntries();
             int maxRows = (int) Math.ceil((double) entries.size() / 2);
             int maxScroll = Math.max(0, maxRows - 4);
