@@ -1,6 +1,8 @@
 package com.leanwell.antidote.world;
 
 import com.leanwell.antidote.Antidote;
+import com.leanwell.antidote.config.AntidoteConfig;
+import com.leanwell.antidote.config.AntidoteConfigManager;
 import com.leanwell.antidote.entity.ModEntities;
 import com.leanwell.antidote.entity.WanderingMonkEntity;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -35,6 +37,11 @@ public class WanderingMonkSpawner {
             return;
         }
 
+        double rateMultiplier = getSpawnRateMultiplier();
+        if (rateMultiplier <= 0.0) {
+            return;
+        }
+
         RandomSource random = level.getRandom();
         if (cycleThreshold < 0.0F) {
             cycleThreshold = random.nextFloat();
@@ -56,7 +63,7 @@ public class WanderingMonkSpawner {
             }
         }
 
-        float cumulativeChance = getCumulativeChance(elapsedCycleTicks);
+        float cumulativeChance = getEffectiveCumulativeChance();
         if (cycleThreshold > cumulativeChance) {
             return;
         }
@@ -107,6 +114,23 @@ public class WanderingMonkSpawner {
     public static void resetCycle(RandomSource random) {
         elapsedCycleTicks = 0;
         cycleThreshold = random != null ? random.nextFloat() : 0.5F;
+    }
+
+    public static double getSpawnRateMultiplier() {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        if (cfg != null && cfg.wanderingMonk != null) {
+            return Math.max(0.0, cfg.wanderingMonk.spawnRateMultiplier);
+        }
+        return 1.0;
+    }
+
+    public static float getEffectiveCumulativeChance() {
+        double mult = getSpawnRateMultiplier();
+        if (mult <= 0.0) {
+            return 0.0F;
+        }
+        int effectiveTicks = (int) Math.round(elapsedCycleTicks * mult);
+        return getCumulativeChance(effectiveTicks);
     }
 
     public static int getElapsedCycleTicks() {

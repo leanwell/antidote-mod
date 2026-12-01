@@ -90,6 +90,7 @@ The Medical Vending Machine (`antidote:medical_vending_machine`) is an uncraftab
   - Press `Escape` (when text is present) or right-click the search box to instantly clear the query.
 - **Inventory Integration & Balance Scanning**: Scans your player bag directly for Emeralds and Diamonds with clear green (affordable) and red (insufficient funds) visual borders.
 - **In-Game Recipe Library**: Displays all 31 antidote crafting recipes, thematic lore descriptions, visual 2x2 crafting grids, and direct purchasing.
+- **ATM (Ingot-to-Emerald Exchange) Tab**: Built-in ATM tab allowing players to convert surplus ingots into Emeralds (**16 Copper → 1 Emerald**, **4 Iron → 1 Emerald**, **2 Gold → 1 Emerald**, configurable in `config/antidote.json`) with **x1** and **x64** quick-exchange buttons.
 - **Hero of the Village Raid Discounts**: Players holding the Hero of the Village effect automatically receive dynamic percentage discounts across all catalog and library items.
 
 ### Pricing Structure
@@ -114,7 +115,8 @@ Pricing is fully customizable and automatically synchronized across multiplayer 
   - `/antidote multiplier <category> <value>`: Adjust percentage multiplier live.
   - `/antidote reload`: Reload configuration from disk and broadcast updates to all online clients.
   - `/antidote monk spawn`: Immediately spawn a Wandering Monk near your player for testing or spiritual aid.
-  - `/antidote monk status`: Check live spawner statistics (elapsed cycle time, cumulative chance, target threshold).
+  - `/antidote monk status`: Check live spawner statistics (elapsed cycle time, active rate multiplier, cumulative chance, target threshold).
+  - `/antidote monk rate <multiplier>`: Scale the Wandering Monk natural spawn rate (`1.0` = default 50 min / 2.5 MC days, `2.0` = 2x faster, `0.5` = 2x slower / longer, `0.0` = disabled).
   - `/antidote monk reset`: Reset the Wandering Monk spawn cycle back to 0 minutes.
 
 ---
@@ -215,14 +217,14 @@ All standard antidotes are shapeless crafting recipes that can be prepared in an
 
 ### Singleplayer / Client
 
-1. Download `antidote-1.3.1.jar` from GitHub Releases.
+1. Download `antidote-1.3.2.jar` from GitHub Releases.
 2. Ensure Fabric Loader 26.3, Fabric API, and the Disabilities mod are placed in your `.minecraft/mods` directory.
-3. Place `antidote-1.3.1.jar` into your `.minecraft/mods` directory.
+3. Place `antidote-1.3.2.jar` into your `.minecraft/mods` directory.
 
 ### Dedicated Server
 
 1. Install Fabric Loader on your dedicated server for Minecraft 26.3.
-2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.1.jar` into the server's `mods` directory.
+2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.2.jar` into the server's `mods` directory.
 3. Antidote must be installed on both the server and connecting clients for complete synchronization of models, networking, translations, and particles.
 
 ---
@@ -237,7 +239,7 @@ cd antidote-mod
 ./gradlew build
 ```
 
-The compiled mod JAR will be located in `build/libs/antidote-1.3.1.jar`.
+The compiled mod JAR will be located in `build/libs/antidote-1.3.2.jar`.
 
 ---
 
