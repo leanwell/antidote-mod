@@ -154,7 +154,7 @@ public class MedicalVendingScreenHandler extends AbstractContainerMenu {
         if (isCreative) {
             emeraldsToGive = exchangeAll ? 64 : 1;
         } else {
-            emeraldsToGive = exchangeAll ? (available / costPerEmerald) : (available >= costPerEmerald ? 1 : 0);
+            emeraldsToGive = exchangeAll ? Math.min(64, available / costPerEmerald) : (available >= costPerEmerald ? 1 : 0);
         }
 
         if (emeraldsToGive <= 0) {

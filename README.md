@@ -90,7 +90,7 @@ The Medical Vending Machine (`antidote:medical_vending_machine`) is an uncraftab
   - Press `Escape` (when text is present) or right-click the search box to instantly clear the query.
 - **Inventory Integration & Balance Scanning**: Scans your player bag directly for Emeralds and Diamonds with clear green (affordable) and red (insufficient funds) visual borders.
 - **In-Game Recipe Library**: Displays all 31 antidote crafting recipes, thematic lore descriptions, visual 2x2 crafting grids, and direct purchasing.
-- **Ingot-to-Emerald Exchange Tab**: Built-in currency exchange tab allowing players to trade surplus ingots for Emeralds (**16 Copper → 1 Emerald**, **4 Iron → 1 Emerald**, **2 Gold → 1 Emerald**, configurable in `config/antidote.json`) with **Exchange 1** and **All** options.
+- **ATM (Ingot-to-Emerald Exchange) Tab**: Built-in ATM tab allowing players to convert surplus ingots into Emeralds (**16 Copper → 1 Emerald**, **4 Iron → 1 Emerald**, **2 Gold → 1 Emerald**, configurable in `config/antidote.json`) with **x1** and **x64** quick-exchange buttons.
 - **Hero of the Village Raid Discounts**: Players holding the Hero of the Village effect automatically receive dynamic percentage discounts across all catalog and library items.
 
 ### Pricing Structure

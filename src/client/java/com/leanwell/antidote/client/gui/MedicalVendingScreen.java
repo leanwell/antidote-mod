@@ -49,6 +49,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
     private Button libraryBuyButton;
     private EditBox searchBox;
     private final List<Button> exchangeButtons = new ArrayList<>();
+    private final java.util.Map<ActiveTab, Button> tabButtons = new java.util.EnumMap<>(ActiveTab.class);
 
     public MedicalVendingScreen(MedicalVendingScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title, 256, 230);
@@ -63,43 +64,44 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         super.init();
 
         int tabY = this.topPos + 18;
+        this.tabButtons.clear();
 
-        this.addRenderableWidget(Button.builder(Component.literal("Antidotes"), b -> {
+        this.tabButtons.put(ActiveTab.ANTIDOTES, this.addRenderableWidget(Button.builder(Component.literal("Antidotes"), b -> {
             this.activeTab = ActiveTab.ANTIDOTES;
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 8, tabY, 46, 16).build());
+        }).bounds(this.leftPos + 8, tabY, 54, 16).build()));
 
-        this.addRenderableWidget(Button.builder(Component.literal("Ingredients"), b -> {
+        this.tabButtons.put(ActiveTab.INGREDIENTS, this.addRenderableWidget(Button.builder(Component.literal("Ingredients"), b -> {
             this.activeTab = ActiveTab.INGREDIENTS;
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 56, tabY, 56, 16).build());
+        }).bounds(this.leftPos + 64, tabY, 62, 16).build()));
 
-        this.addRenderableWidget(Button.builder(Component.literal("God Tier"), b -> {
+        this.tabButtons.put(ActiveTab.GOD_TIER, this.addRenderableWidget(Button.builder(Component.literal("God Tier"), b -> {
             this.activeTab = ActiveTab.GOD_TIER;
             this.scrollOffset = 0;
             this.selectedStoreIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 114, tabY, 44, 16).build());
+        }).bounds(this.leftPos + 128, tabY, 48, 16).build()));
 
-        this.addRenderableWidget(Button.builder(Component.literal("Library"), b -> {
+        this.tabButtons.put(ActiveTab.LIBRARY, this.addRenderableWidget(Button.builder(Component.literal("Library"), b -> {
             this.activeTab = ActiveTab.LIBRARY;
             this.libraryScrollOffset = 0;
             this.selectedLibraryIndex = 0;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 160, tabY, 38, 16).build());
+        }).bounds(this.leftPos + 178, tabY, 38, 16).build()));
 
-        this.addRenderableWidget(Button.builder(Component.literal("Exchange"), b -> {
+        this.tabButtons.put(ActiveTab.EXCHANGE, this.addRenderableWidget(Button.builder(Component.literal("ATM"), b -> {
             this.activeTab = ActiveTab.EXCHANGE;
             updateButtonVisibility();
-        }).bounds(this.leftPos + 200, tabY, 48, 16).build());
+        }).bounds(this.leftPos + 218, tabY, 30, 16).build()));
 
-        // Top-right Real-Time Search Box
+        // Top-right Real-Time Search Box (shifted left to clear inventory-sorting mod buttons)
         String prevText = this.searchBox != null ? this.searchBox.getValue() : "";
-        this.searchBox = new EditBox(this.font, this.leftPos + 155, this.topPos + 4, 92, 12, Component.literal("Search"));
+        this.searchBox = new EditBox(this.font, this.leftPos + 122, this.topPos + 4, 72, 12, Component.literal("Search"));
         this.searchBox.setHint(Component.literal("Search...").withStyle(EditBox.SEARCH_HINT_STYLE));
         this.searchBox.setMaxLength(32);
         this.searchBox.setBordered(true);
@@ -117,12 +119,12 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             buySelectedStoreItem();
         }).bounds(this.leftPos + 198, this.topPos + 100, 44, 20).build());
 
-        // Library Buy Button in the recipe pane (next to recipe result slot)
-        this.libraryBuyButton = this.addRenderableWidget(Button.builder(Component.literal("Buy (48E)"), b -> {
+        // Library Buy Button in the recipe pane (fixed compact size, Store-style cost shown separately)
+        this.libraryBuyButton = this.addRenderableWidget(Button.builder(Component.literal("Buy"), b -> {
             buySelectedLibraryItem();
-        }).bounds(this.leftPos + 168, this.topPos + 92, 66, 20).build());
+        }).bounds(this.leftPos + 200, this.topPos + 106, 42, 18).build());
 
-        // Exchange Tab Buttons (3 rows x 2 buttons: Exchange 1, Exchange All)
+        // ATM Tab Buttons (3 rows x 2 buttons: x1, x64)
         this.exchangeButtons.clear();
         int[] rowButtonIds = {
             MedicalVendingScreenHandler.EXCHANGE_COPPER_ONE, MedicalVendingScreenHandler.EXCHANGE_COPPER_ALL,
@@ -134,13 +136,13 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             int oneId = rowButtonIds[row * 2];
             int allId = rowButtonIds[row * 2 + 1];
 
-            Button oneBtn = this.addRenderableWidget(Button.builder(Component.literal("Exchange 1"), b -> {
+            Button oneBtn = this.addRenderableWidget(Button.builder(Component.literal("x1"), b -> {
                 sendExchangeClick(oneId);
-            }).bounds(this.leftPos + 122, rowY, 58, 18).build());
+            }).bounds(this.leftPos + 162, rowY, 36, 18).build());
 
-            Button allBtn = this.addRenderableWidget(Button.builder(Component.literal("All"), b -> {
+            Button allBtn = this.addRenderableWidget(Button.builder(Component.literal("x64"), b -> {
                 sendExchangeClick(allId);
-            }).bounds(this.leftPos + 184, rowY, 56, 18).build());
+            }).bounds(this.leftPos + 202, rowY, 38, 18).build());
 
             this.exchangeButtons.add(oneBtn);
             this.exchangeButtons.add(allBtn);
@@ -173,6 +175,9 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         }
         for (Button btn : this.exchangeButtons) {
             btn.visible = isExchange;
+        }
+        for (java.util.Map.Entry<ActiveTab, Button> entry : this.tabButtons.entrySet()) {
+            entry.getValue().active = (entry.getKey() != this.activeTab);
         }
     }
 
@@ -294,13 +299,13 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
         if (this.activeTab == ActiveTab.LIBRARY) {
             renderLibraryView(graphics, left, top, mouseX, mouseY);
         } else if (this.activeTab == ActiveTab.EXCHANGE) {
-            renderExchangeView(graphics, left, top);
+            renderExchangeView(graphics, left, top, mouseX, mouseY);
         } else {
             renderStoreView(graphics, left, top, mouseX, mouseY);
         }
     }
 
-    private void renderExchangeView(GuiGraphicsExtractor graphics, int left, int top) {
+    private void renderExchangeView(GuiGraphicsExtractor graphics, int left, int top, int mouseX, int mouseY) {
         int panelX = left + 8;
         int panelY = top + 36;
         int panelWidth = 240;
@@ -314,6 +319,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             : new AntidoteConfig.ExchangeConfig();
 
         Item[] ingots = {Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT};
+        String[] ingotNames = {"Copper Ingot", "Iron Ingot", "Gold Ingot"};
         int[] costs = {
             Math.max(1, ex.copperPerEmerald),
             Math.max(1, ex.ironPerEmerald),
@@ -327,14 +333,17 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             int rowY = top + 43 + row * 28;
             int count = this.minecraft != null && this.minecraft.player != null
                 ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, ingots[row]) : 0;
-            int maxEm = count / costs[row];
 
-            drawRecessedSlot(graphics, panelX + 6, rowY);
-            graphics.item(new ItemStack(ingots[row], Math.min(64, costs[row])), panelX + 7, rowY + 1);
-            graphics.itemDecorations(this.font, new ItemStack(ingots[row], Math.min(64, costs[row])), panelX + 7, rowY + 1);
+            int inSlotX = panelX + 6;
+            int outSlotX = panelX + 54;
 
-            drawRecessedSlot(graphics, panelX + 54, rowY);
-            graphics.item(new ItemStack(Items.EMERALD, 1), panelX + 55, rowY + 1);
+            drawRecessedSlot(graphics, inSlotX, rowY);
+            ItemStack inStack = new ItemStack(ingots[row], Math.min(64, costs[row]));
+            graphics.item(inStack, inSlotX + 1, rowY + 1);
+            graphics.itemDecorations(this.font, inStack, inSlotX + 1, rowY + 1);
+
+            drawRecessedSlot(graphics, outSlotX, rowY);
+            graphics.item(new ItemStack(Items.EMERALD, 1), outSlotX + 1, rowY + 1);
 
             if (row * 2 + 1 < this.exchangeButtons.size()) {
                 Button oneBtn = this.exchangeButtons.get(row * 2);
@@ -342,7 +351,21 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
                 boolean canOne = isCreative || count >= costs[row];
                 oneBtn.active = canOne;
                 allBtn.active = canOne;
-                allBtn.setMessage(Component.literal(isCreative ? "All (+64)" : "All (+" + maxEm + ")"));
+            }
+
+            if (mouseX >= inSlotX && mouseX <= inSlotX + 18 && mouseY >= rowY && mouseY <= rowY + 18) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal(costs[row] + "x " + ingotNames[row]).withStyle(ChatFormatting.WHITE));
+                tooltip.add(Component.literal("Rate: " + costs[row] + " -> 1 Emerald").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("Owned: " + count).withStyle(count >= costs[row] ? ChatFormatting.GREEN : ChatFormatting.RED));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
+            } else if (mouseX >= outSlotX && mouseX <= outSlotX + 18 && mouseY >= rowY && mouseY <= rowY + 18) {
+                int maxEm = isCreative ? 64 : Math.min(64, count / costs[row]);
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal("Emerald").withStyle(ChatFormatting.GREEN));
+                tooltip.add(Component.literal("x1 = 1 Emerald (" + costs[row] + " " + ingotNames[row] + "s)").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.literal("x64 = Up to 64 Emeralds (Can convert: " + maxEm + ")").withStyle(ChatFormatting.GRAY));
+                graphics.setComponentTooltipForNextFrame(this.font, tooltip, mouseX, mouseY);
             }
         }
     }
@@ -550,7 +573,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
                 graphics.item(new ItemStack(selected.ingredients().get(2)), gridX + 1, gridY + 19);
             }
 
-            int resultX = gridX + 66;
+            int resultX = gridX + 52;
             int resultY = gridY + 10;
             drawRecessedSlot(graphics, resultX, resultY);
             graphics.item(new ItemStack(selected.antidote()), resultX + 1, resultY + 1);
@@ -579,12 +602,15 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             int reqEm = config.getDiscountedEmeralds(rawEm, discount);
             int reqDia = config.getDiscountedDiamonds(rawDia, discount);
 
+            // Store-style Diamond & Emerald cost icons
+            int costIconX = infoX + 86;
+            graphics.item(new ItemStack(Items.DIAMOND), costIconX, infoY + 44);
+            graphics.item(new ItemStack(Items.EMERALD), costIconX, infoY + 62);
+
             if (this.libraryBuyButton != null) {
-                String label = reqDia > 0 ? "Buy (" + reqEm + "E, " + reqDia + "D)" : "Buy (" + reqEm + "E)";
-                this.libraryBuyButton.setMessage(Component.literal(label));
-                int btnW = Math.max(66, this.font.width(label) + 14);
-                this.libraryBuyButton.setWidth(btnW);
-                this.libraryBuyButton.setX(this.leftPos + 242 - btnW);
+                this.libraryBuyButton.setMessage(Component.literal("Buy"));
+                this.libraryBuyButton.setWidth(42);
+                this.libraryBuyButton.setX(this.leftPos + 200);
                 this.libraryBuyButton.active = isCreative || (invEm >= reqEm && invDia >= reqDia);
             }
         }
@@ -604,7 +630,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, Items.DIAMOND) : 0;
 
         if (this.activeTab == ActiveTab.EXCHANGE) {
-            graphics.text(this.font, "Emeralds: " + invEm, 165, this.titleLabelY, 0xFF006600, false);
+            graphics.text(this.font, "Emeralds: " + invEm, 124, this.titleLabelY, 0xFF006600, false);
 
             AntidoteConfig config = AntidoteConfigManager.getConfig();
             AntidoteConfig.ExchangeConfig ex = config != null && config.exchange != null
@@ -691,16 +717,47 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
                 graphics.textWithWordWrap(this.font, Component.literal(selected.lore()), infoX + 6, infoY + 17, infoW - 12, 0xFF000000, false);
 
                 graphics.text(this.font, "Recipe:", infoX + 6, infoY + 36, 0xFF000000, false);
+
                 AntidoteConfig config = AntidoteConfigManager.getConfig();
                 double discount = this.minecraft != null && this.minecraft.player != null
                     ? config.getHeroDiscount(this.minecraft.player) : 0.0;
+
+                VendingProduct matchingProduct = null;
+                for (VendingProduct p : VendingCatalog.getAll()) {
+                    if (p.getItem() == selected.antidote()) {
+                        matchingProduct = p;
+                        break;
+                    }
+                }
+                int rawEm = matchingProduct != null ? matchingProduct.getEmeraldCost() : 48;
+                int rawDia = matchingProduct != null ? matchingProduct.getDiamondCost() : 0;
+                int reqEm = config.getDiscountedEmeralds(rawEm, discount);
+                int reqDia = config.getDiscountedDiamonds(rawDia, discount);
+
+                int costTextX = infoX + 86;
                 if (discount > 0.0) {
-                    graphics.text(this.font, "(Hero -" + Math.round(discount * 100) + "%)", infoX + 48, infoY + 36, 0xFF008800, false);
+                    graphics.text(this.font, "Hero -" + Math.round(discount * 100) + "%", costTextX, infoY + 34, 0xFF008800, false);
+                } else {
+                    graphics.text(this.font, "Cost:", costTextX, infoY + 34, 0xFF000000, false);
+                }
+
+                if (reqDia > 0) {
+                    int color = (discount > 0.0 && reqDia < rawDia) ? 0xFF008800 : 0xFF000000;
+                    graphics.text(this.font, "x " + reqDia, costTextX + 18, infoY + 48, color, false);
+                } else {
+                    graphics.text(this.font, "0 D", costTextX + 18, infoY + 48, 0xFF000000, false);
+                }
+
+                if (reqEm > 0) {
+                    int color = (discount > 0.0 && reqEm < rawEm) ? 0xFF008800 : 0xFF000000;
+                    graphics.text(this.font, "x " + reqEm, costTextX + 18, infoY + 66, color, false);
+                } else {
+                    graphics.text(this.font, "0 E", costTextX + 18, infoY + 66, 0xFF000000, false);
                 }
 
                 int gridX = infoX + 8;
                 int gridY = infoY + 46;
-                graphics.text(this.font, "->", gridX + 44, gridY + 14, 0xFF000000, false);
+                graphics.text(this.font, "->", gridX + 39, gridY + 14, 0xFF000000, false);
             }
 
             renderLibraryTooltips(graphics, mouseX, mouseY);
@@ -812,7 +869,7 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             } else if (selected.ingredients().size() > 2 && mouseX >= gridX && mouseX <= gridX + 18 && mouseY >= gridY + 18 && mouseY <= gridY + 36) {
                 graphics.setTooltipForNextFrame(this.font, new ItemStack(selected.ingredients().get(2)), mouseX, mouseY);
             } else {
-                int resX = gridX + 66;
+                int resX = gridX + 52;
                 int resY = gridY + 10;
                 if (mouseX >= resX && mouseX <= resX + 18 && mouseY >= resY && mouseY <= resY + 18) {
                     graphics.setTooltipForNextFrame(this.font, new ItemStack(selected.antidote()), mouseX, mouseY);
