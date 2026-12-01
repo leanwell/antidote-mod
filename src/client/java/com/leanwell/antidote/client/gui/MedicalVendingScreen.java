@@ -630,8 +630,6 @@ public class MedicalVendingScreen extends AbstractContainerScreen<MedicalVending
             ? MedicalVendingScreenHandler.countPlayerItem(this.minecraft.player, Items.DIAMOND) : 0;
 
         if (this.activeTab == ActiveTab.EXCHANGE) {
-            graphics.text(this.font, "Emeralds: " + invEm, 124, this.titleLabelY, 0xFF006600, false);
-
             AntidoteConfig config = AntidoteConfigManager.getConfig();
             AntidoteConfig.ExchangeConfig ex = config != null && config.exchange != null
                 ? config.exchange
