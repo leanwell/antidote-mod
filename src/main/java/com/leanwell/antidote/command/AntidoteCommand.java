@@ -4,6 +4,7 @@ import com.leanwell.antidote.config.AntidoteConfig;
 import com.leanwell.antidote.config.AntidoteConfigManager;
 import com.leanwell.antidote.network.ModNetworking;
 import com.leanwell.antidote.store.VendingCatalog;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -158,19 +159,28 @@ public class AntidoteCommand {
                     )
                     .then(Commands.literal("status")
                         .executes(context -> {
-                            int ticks = com.leanwell.antidote.world.WanderingMonkSpawner.getElapsedCycleTicks();
-                            double rate = com.leanwell.antidote.world.WanderingMonkSpawner.getSpawnRateMultiplier();
-                            float chance = com.leanwell.antidote.world.WanderingMonkSpawner.getEffectiveCumulativeChance();
-                            float threshold = com.leanwell.antidote.world.WanderingMonkSpawner.getCycleThreshold();
-                            int totalSecs = ticks / 20;
-                            int mins = totalSecs / 60;
-                            int secs = totalSecs % 60;
-                            context.getSource().sendSuccess(() -> Component.literal(String.format(
-                                "Wandering Monk Spawner: %dm %02ds (%d ticks) | Rate: %.2fx | Cumulative Chance: %.1f%% | Target Threshold: %.1f%%",
-                                mins, secs, ticks, rate, chance * 100.0F, threshold * 100.0F
-                            )), false);
+                            sendMonkDimStatus(context.getSource(), "Overworld", net.minecraft.world.level.Level.OVERWORLD);
+                            sendMonkDimStatus(context.getSource(), "Nether", net.minecraft.world.level.Level.NETHER);
+                            sendMonkDimStatus(context.getSource(), "End", net.minecraft.world.level.Level.END);
                             return 1;
                         })
+                    )
+                    .then(Commands.literal("dimension")
+                        .then(Commands.literal("overworld")
+                            .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(context -> setMonkDimEnabled(context.getSource(), "overworld", BoolArgumentType.getBool(context, "enabled")))
+                            )
+                        )
+                        .then(Commands.literal("nether")
+                            .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(context -> setMonkDimEnabled(context.getSource(), "nether", BoolArgumentType.getBool(context, "enabled")))
+                            )
+                        )
+                        .then(Commands.literal("end")
+                            .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(context -> setMonkDimEnabled(context.getSource(), "end", BoolArgumentType.getBool(context, "enabled")))
+                            )
+                        )
                     )
                     .then(Commands.literal("rate")
                         .then(Commands.argument("multiplier", DoubleArgumentType.doubleArg(0.0, 100.0))
@@ -183,11 +193,21 @@ public class AntidoteCommand {
                                 cfg.wanderingMonk.spawnRateMultiplier = rate;
                                 saveAndSync(context.getSource().getServer());
                                 String msg = rate <= 0.0
-                                    ? "Wandering Monk natural spawning disabled (rate = 0.00x)."
-                                    : String.format("Wandering Monk spawn rate set to %.2fx.", rate);
+                                    ? "Wandering Monk natural spawning disabled (global rate = 0.00x)."
+                                    : String.format("Wandering Monk global spawn rate set to %.2fx.", rate);
                                 context.getSource().sendSuccess(() -> Component.literal(msg), true);
                                 return 1;
                             })
+                        )
+                        .then(Commands.literal("nether")
+                            .then(Commands.argument("multiplier", DoubleArgumentType.doubleArg(0.0, 100.0))
+                                .executes(context -> setMonkDimRate(context.getSource(), "nether", DoubleArgumentType.getDouble(context, "multiplier")))
+                            )
+                        )
+                        .then(Commands.literal("end")
+                            .then(Commands.argument("multiplier", DoubleArgumentType.doubleArg(0.0, 100.0))
+                                .executes(context -> setMonkDimRate(context.getSource(), "end", DoubleArgumentType.getDouble(context, "multiplier")))
+                            )
                         )
                     )
                     .then(Commands.literal("reset")
@@ -198,8 +218,97 @@ public class AntidoteCommand {
                         })
                     )
                 )
+                .then(Commands.literal("atm")
+                    .executes(context -> {
+                        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+                        AntidoteConfig.ExchangeConfig ex = cfg.exchange != null ? cfg.exchange : new AntidoteConfig.ExchangeConfig();
+                        context.getSource().sendSuccess(() -> Component.literal(String.format(
+                            "ATM Exchange Rates (per 1 Emerald): Copper = %d | Iron = %d | Gold = %d",
+                            ex.copperPerEmerald, ex.ironPerEmerald, ex.goldPerEmerald
+                        )), false);
+                        return 1;
+                    })
+                    .then(Commands.literal("copper")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                            .executes(context -> setAtmRate(context.getSource(), "copper", IntegerArgumentType.getInteger(context, "amount")))
+                        )
+                    )
+                    .then(Commands.literal("iron")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                            .executes(context -> setAtmRate(context.getSource(), "iron", IntegerArgumentType.getInteger(context, "amount")))
+                        )
+                    )
+                    .then(Commands.literal("gold")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                            .executes(context -> setAtmRate(context.getSource(), "gold", IntegerArgumentType.getInteger(context, "amount")))
+                        )
+                    )
+                )
             );
         });
+    }
+
+    private static int setAtmRate(net.minecraft.commands.CommandSourceStack source, String ingotType, int amount) {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        if (cfg.exchange == null) {
+            cfg.exchange = new AntidoteConfig.ExchangeConfig();
+        }
+        switch (ingotType) {
+            case "copper" -> cfg.exchange.copperPerEmerald = amount;
+            case "iron" -> cfg.exchange.ironPerEmerald = amount;
+            case "gold" -> cfg.exchange.goldPerEmerald = amount;
+        }
+        saveAndSync(source.getServer());
+        source.sendSuccess(() -> Component.literal(
+            "Set ATM exchange rate: " + amount + " " + ingotType.substring(0, 1).toUpperCase() + ingotType.substring(1) + " Ingot(s) -> 1 Emerald."
+        ), true);
+        return 1;
+    }
+
+    private static void sendMonkDimStatus(net.minecraft.commands.CommandSourceStack source, String label, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) {
+        boolean enabled = com.leanwell.antidote.world.WanderingMonkSpawner.isDimensionEnabled(dim);
+        int ticks = com.leanwell.antidote.world.WanderingMonkSpawner.getElapsedCycleTicks(dim);
+        double rate = com.leanwell.antidote.world.WanderingMonkSpawner.getSpawnRateMultiplier(dim);
+        float chance = com.leanwell.antidote.world.WanderingMonkSpawner.getEffectiveCumulativeChance(dim);
+        float threshold = com.leanwell.antidote.world.WanderingMonkSpawner.getCycleThreshold(dim);
+        int totalSecs = ticks / 20;
+        source.sendSuccess(() -> Component.literal(String.format(
+            "[%s] %s | %dm %02ds | Rate: %.2fx | Chance: %.1f%% | Target: %.1f%%",
+            label, enabled ? "ON" : "OFF", totalSecs / 60, totalSecs % 60, rate, chance * 100.0F, threshold * 100.0F
+        )), false);
+    }
+
+    private static int setMonkDimEnabled(net.minecraft.commands.CommandSourceStack source, String dimName, boolean enabled) {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        if (cfg.wanderingMonk == null) {
+            cfg.wanderingMonk = new AntidoteConfig.WanderingMonkConfig();
+        }
+        switch (dimName) {
+            case "overworld" -> cfg.wanderingMonk.spawnInOverworld = enabled;
+            case "nether" -> cfg.wanderingMonk.spawnInNether = enabled;
+            case "end" -> cfg.wanderingMonk.spawnInEnd = enabled;
+        }
+        saveAndSync(source.getServer());
+        source.sendSuccess(() -> Component.literal(
+            "Wandering Monk spawning in " + dimName + " set to " + enabled + "."
+        ), true);
+        return 1;
+    }
+
+    private static int setMonkDimRate(net.minecraft.commands.CommandSourceStack source, String dimName, double rate) {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        if (cfg.wanderingMonk == null) {
+            cfg.wanderingMonk = new AntidoteConfig.WanderingMonkConfig();
+        }
+        switch (dimName) {
+            case "nether" -> cfg.wanderingMonk.netherRateMultiplier = rate;
+            case "end" -> cfg.wanderingMonk.endRateMultiplier = rate;
+        }
+        saveAndSync(source.getServer());
+        source.sendSuccess(() -> Component.literal(
+            String.format("Wandering Monk %s rate multiplier set to %.2fx.", dimName, rate)
+        ), true);
+        return 1;
     }
 
     private static void saveAndSync(MinecraftServer server) {
