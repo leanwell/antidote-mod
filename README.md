@@ -114,10 +114,14 @@ Pricing is fully customizable and automatically synchronized across multiplayer 
   - `/antidote price god_antidote <emeralds> [diamonds]`: Set God Antidote base price.
   - `/antidote multiplier <category> <value>`: Adjust percentage multiplier live.
   - `/antidote reload`: Reload configuration from disk and broadcast updates to all online clients.
+  - `/antidote atm`: View current ATM ingot-to-emerald exchange rates.
+  - `/antidote atm <copper|iron|gold> <amount>`: Set how many ingots (1–64) are required per Emerald in the ATM tab.
   - `/antidote monk spawn`: Immediately spawn a Wandering Monk near your player for testing or spiritual aid.
-  - `/antidote monk status`: Check live spawner statistics (elapsed cycle time, active rate multiplier, cumulative chance, target threshold).
-  - `/antidote monk rate <multiplier>`: Scale the Wandering Monk natural spawn rate (`1.0` = default 50 min / 2.5 MC days, `2.0` = 2x faster, `0.5` = 2x slower / longer, `0.0` = disabled).
-  - `/antidote monk reset`: Reset the Wandering Monk spawn cycle back to 0 minutes.
+  - `/antidote monk status`: Check live spawner statistics across Overworld, Nether, and End.
+  - `/antidote monk dimension <overworld|nether|end> <true|false>`: Toggle natural Monk spawning per dimension.
+  - `/antidote monk rate <multiplier>`: Scale the global Wandering Monk natural spawn rate (`1.0` = default 50 min / 2.5 MC days, `2.0` = 2x faster, `0.5` = 2x slower / longer, `0.0` = disabled).
+  - `/antidote monk rate <nether|end> <multiplier>`: Adjust the Nether or End rate multiplier (default `0.25x`).
+  - `/antidote monk reset`: Reset the Wandering Monk spawn cycles back to 0 minutes.
 
 ---
 
@@ -150,12 +154,13 @@ The Monk follows an escalating cumulative spawn curve over a **2.5 Minecraft day
 | **50 minutes** | 2.5 MC days | **99%** |
 | **> 50 minutes** | > 2.5 MC days | **100% (Guaranteed)** |
 
-### Multiplayer & Server-Friendly Design
+### Multiplayer & Multi-Dimension Spawning
 
-- **One Global Pilgrim**: Just like vanilla's Wandering Trader, exactly **1 Wandering Monk** exists in the world at a time across the entire server.
-- **Fair Player Selection**: When the cumulative threshold is met, the server randomly selects one online player on the Overworld surface to receive the visit.
-- **Active Pausing**: While a Monk is alive near any player, the spawn cycle pauses so monks will never flood the world or duplicate.
-- **Zero-Lag Architecture**: The spawner uses heightmap O(1) memory lookups without chunk generation or heavy raycasting, checking entity bounding boxes only once per minute.
+- **One Pilgrim Per Dimension**: Up to **1 Wandering Monk** can be active at a time per enabled dimension (Overworld, Nether, and End).
+- **Configurable Dimensions (`config/antidote.json`)**: `spawnInOverworld` (`true`), `spawnInNether` (`true`, default `0.25x` rate), and `spawnInEnd` (`true`, default `0.25x` rate).
+- **Nether & End Safety**: Nether spawning scans around the player's Y level below the bedrock ceiling (`Y < 120`) and avoids lava/voids; End spawning requires solid End Stone.
+- **Fair Player Selection**: When the cumulative threshold is met, the server randomly selects one online player in that dimension to receive the visit.
+- **Zero-Lag Architecture**: Checks entity bounding boxes only once per minute (`1,200` ticks).
 
 ### Behavior & Pilgrimage Lifespan
 
@@ -217,14 +222,14 @@ All standard antidotes are shapeless crafting recipes that can be prepared in an
 
 ### Singleplayer / Client
 
-1. Download `antidote-1.3.2.jar` from GitHub Releases.
+1. Download `antidote-1.3.3.jar` from GitHub Releases.
 2. Ensure Fabric Loader 26.3, Fabric API, and the Disabilities mod are placed in your `.minecraft/mods` directory.
-3. Place `antidote-1.3.2.jar` into your `.minecraft/mods` directory.
+3. Place `antidote-1.3.3.jar` into your `.minecraft/mods` directory.
 
 ### Dedicated Server
 
 1. Install Fabric Loader on your dedicated server for Minecraft 26.3.
-2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.2.jar` into the server's `mods` directory.
+2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.3.jar` into the server's `mods` directory.
 3. Antidote must be installed on both the server and connecting clients for complete synchronization of models, networking, translations, and particles.
 
 ---
@@ -239,7 +244,7 @@ cd antidote-mod
 ./gradlew build
 ```
 
-The compiled mod JAR will be located in `build/libs/antidote-1.3.2.jar`.
+The compiled mod JAR will be located in `build/libs/antidote-1.3.3.jar`.
 
 ---
 

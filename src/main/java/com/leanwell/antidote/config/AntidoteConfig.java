@@ -33,6 +33,11 @@ public class AntidoteConfig {
 
     public static class WanderingMonkConfig {
         public double spawnRateMultiplier = 1.0;
+        public boolean spawnInOverworld = true;
+        public boolean spawnInNether = true;
+        public boolean spawnInEnd = true;
+        public double netherRateMultiplier = 0.25;
+        public double endRateMultiplier = 0.25;
     }
 
     public static class ExchangeConfig {

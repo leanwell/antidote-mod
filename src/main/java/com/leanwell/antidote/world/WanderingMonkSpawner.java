@@ -8,27 +8,41 @@ import com.leanwell.antidote.entity.WanderingMonkEntity;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class WanderingMonkSpawner {
     private static final int CHECK_INTERVAL_TICKS = 1200; // Check every 1 minute (2.4s at 500 tick rate)
-    private static int elapsedCycleTicks = 0;
-    private static float cycleThreshold = -1.0F;
+
+    private static class CycleState {
+        int elapsedTicks = 0;
+        float threshold = -1.0F;
+    }
+
+    private static final Map<ResourceKey<Level>, CycleState> DIMENSION_CYCLES = new HashMap<>();
 
     public static void register() {
         ServerTickEvents.END_LEVEL_TICK.register(WanderingMonkSpawner::onWorldTick);
     }
 
+    private static CycleState getState(ResourceKey<Level> dim) {
+        return DIMENSION_CYCLES.computeIfAbsent(dim, k -> new CycleState());
+    }
+
     private static void onWorldTick(ServerLevel level) {
-        if (level.dimension() != Level.OVERWORLD) {
+        ResourceKey<Level> dim = level.dimension();
+        if (!isDimensionEnabled(dim)) {
             return;
         }
 
@@ -37,18 +51,19 @@ public class WanderingMonkSpawner {
             return;
         }
 
-        double rateMultiplier = getSpawnRateMultiplier();
+        double rateMultiplier = getSpawnRateMultiplier(dim);
         if (rateMultiplier <= 0.0) {
             return;
         }
 
         RandomSource random = level.getRandom();
-        if (cycleThreshold < 0.0F) {
-            cycleThreshold = random.nextFloat();
+        CycleState state = getState(dim);
+        if (state.threshold < 0.0F) {
+            state.threshold = random.nextFloat();
         }
 
-        elapsedCycleTicks++;
-        if (elapsedCycleTicks % CHECK_INTERVAL_TICKS != 0) {
+        state.elapsedTicks++;
+        if (state.elapsedTicks % CHECK_INTERVAL_TICKS != 0) {
             return;
         }
 
@@ -63,17 +78,52 @@ public class WanderingMonkSpawner {
             }
         }
 
-        float cumulativeChance = getEffectiveCumulativeChance();
-        if (cycleThreshold > cumulativeChance) {
+        float cumulativeChance = getEffectiveCumulativeChance(dim);
+        if (state.threshold > cumulativeChance) {
             return;
         }
 
-        // Pick a random online player in the Overworld
+        // Pick a random online player in this dimension
         ServerPlayer targetPlayer = players.get(random.nextInt(players.size()));
         if (spawnMonkNear(targetPlayer, false)) {
             // Successfully spawned! Reset timer and pick a new random threshold for the next cycle
-            resetCycle(random);
+            resetCycle(dim, random);
         }
+    }
+
+    public static boolean isDimensionEnabled(ResourceKey<Level> dim) {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        AntidoteConfig.WanderingMonkConfig monkCfg = cfg != null && cfg.wanderingMonk != null
+            ? cfg.wanderingMonk
+            : new AntidoteConfig.WanderingMonkConfig();
+
+        if (dim == Level.OVERWORLD) {
+            return monkCfg.spawnInOverworld;
+        } else if (dim == Level.NETHER) {
+            return monkCfg.spawnInNether;
+        } else if (dim == Level.END) {
+            return monkCfg.spawnInEnd;
+        }
+        return false;
+    }
+
+    public static double getSpawnRateMultiplier() {
+        return getSpawnRateMultiplier(Level.OVERWORLD);
+    }
+
+    public static double getSpawnRateMultiplier(ResourceKey<Level> dim) {
+        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
+        AntidoteConfig.WanderingMonkConfig monkCfg = cfg != null && cfg.wanderingMonk != null
+            ? cfg.wanderingMonk
+            : new AntidoteConfig.WanderingMonkConfig();
+
+        double base = Math.max(0.0, monkCfg.spawnRateMultiplier);
+        if (dim == Level.NETHER) {
+            return base * Math.max(0.0, monkCfg.netherRateMultiplier);
+        } else if (dim == Level.END) {
+            return base * Math.max(0.0, monkCfg.endRateMultiplier);
+        }
+        return base;
     }
 
     /**
@@ -111,34 +161,45 @@ public class WanderingMonkSpawner {
         }
     }
 
-    public static void resetCycle(RandomSource random) {
-        elapsedCycleTicks = 0;
-        cycleThreshold = random != null ? random.nextFloat() : 0.5F;
-    }
-
-    public static double getSpawnRateMultiplier() {
-        AntidoteConfig cfg = AntidoteConfigManager.getConfig();
-        if (cfg != null && cfg.wanderingMonk != null) {
-            return Math.max(0.0, cfg.wanderingMonk.spawnRateMultiplier);
-        }
-        return 1.0;
-    }
-
     public static float getEffectiveCumulativeChance() {
-        double mult = getSpawnRateMultiplier();
+        return getEffectiveCumulativeChance(Level.OVERWORLD);
+    }
+
+    public static float getEffectiveCumulativeChance(ResourceKey<Level> dim) {
+        double mult = getSpawnRateMultiplier(dim);
         if (mult <= 0.0) {
             return 0.0F;
         }
-        int effectiveTicks = (int) Math.round(elapsedCycleTicks * mult);
+        int effectiveTicks = (int) Math.round(getState(dim).elapsedTicks * mult);
         return getCumulativeChance(effectiveTicks);
     }
 
+    public static void resetCycle(RandomSource random) {
+        for (ResourceKey<Level> dim : List.of(Level.OVERWORLD, Level.NETHER, Level.END)) {
+            resetCycle(dim, random);
+        }
+    }
+
+    public static void resetCycle(ResourceKey<Level> dim, RandomSource random) {
+        CycleState state = getState(dim);
+        state.elapsedTicks = 0;
+        state.threshold = random != null ? random.nextFloat() : 0.5F;
+    }
+
     public static int getElapsedCycleTicks() {
-        return elapsedCycleTicks;
+        return getElapsedCycleTicks(Level.OVERWORLD);
+    }
+
+    public static int getElapsedCycleTicks(ResourceKey<Level> dim) {
+        return getState(dim).elapsedTicks;
     }
 
     public static float getCycleThreshold() {
-        return cycleThreshold;
+        return getCycleThreshold(Level.OVERWORLD);
+    }
+
+    public static float getCycleThreshold(ResourceKey<Level> dim) {
+        return getState(dim).threshold;
     }
 
     public static boolean spawnMonkNear(ServerPlayer targetPlayer, boolean force) {
@@ -164,16 +225,8 @@ public class WanderingMonkSpawner {
             double targetX = targetPlayer.getX() + distance * Math.cos(angle);
             double targetZ = targetPlayer.getZ() + distance * Math.sin(angle);
 
-            BlockPos targetPos = level.getHeightmapPos(
-                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                BlockPos.containing(targetX, 0, targetZ)
-            );
-
-            // Ground must not be air, and spawn space must be clear air
-            if (!level.getBlockState(targetPos.below()).isAir()
-                && level.getBlockState(targetPos).isAir()
-                && level.getBlockState(targetPos.above()).isAir()) {
-
+            BlockPos targetPos = findSpawnPos(level, targetPlayer, (int) Math.floor(targetX), (int) Math.floor(targetZ));
+            if (targetPos != null) {
                 WanderingMonkEntity monk = new WanderingMonkEntity(ModEntities.WANDERING_MONK, level);
                 monk.snapTo(targetPos.getX() + 0.5, targetPos.getY(), targetPos.getZ() + 0.5, random.nextFloat() * 360.0F, 0.0F);
 
@@ -184,12 +237,39 @@ public class WanderingMonkSpawner {
                     level.playSound(null, monk.getX(), monk.getY(), monk.getZ(),
                         SoundEvents.BELL_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.0F);
 
-                    Antidote.LOGGER.info("Wandering Monk spawned near {} at [{}, {}, {}]",
-                        targetPlayer.getScoreboardName(), targetPos.getX(), targetPos.getY(), targetPos.getZ());
+                    Antidote.LOGGER.info("Wandering Monk spawned near {} in {} at [{}, {}, {}]",
+                        targetPlayer.getScoreboardName(), level.dimension().identifier(),
+                        targetPos.getX(), targetPos.getY(), targetPos.getZ());
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private static BlockPos findSpawnPos(ServerLevel level, ServerPlayer targetPlayer, int x, int z) {
+        if (level.dimension() == Level.NETHER || level.dimensionType().hasCeiling()) {
+            // Scan around player's Y level, strictly below the Nether bedrock ceiling (Y < 120)
+            int minY = Math.max(level.getMinY() + 2, targetPlayer.getBlockY() - 12);
+            int maxY = Math.min(118, targetPlayer.getBlockY() + 10);
+            for (int y = maxY; y >= minY; y--) {
+                BlockPos pos = new BlockPos(x, y, z);
+                if (isValidSpawnSpace(level, pos)) {
+                    return pos;
+                }
+            }
+            return null;
+        }
+
+        BlockPos topPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+        return isValidSpawnSpace(level, topPos) ? topPos : null;
+    }
+
+    private static boolean isValidSpawnSpace(ServerLevel level, BlockPos pos) {
+        BlockState below = level.getBlockState(pos.below());
+        return below.isSolid()
+            && below.getFluidState().isEmpty()
+            && level.getBlockState(pos).isAir()
+            && level.getBlockState(pos.above()).isAir();
     }
 }
