@@ -17,7 +17,16 @@ public record SyncConfigPayload(
     double godTierMultiplier,
     boolean raidDiscountEnabled,
     double discountPercentPerLevel,
-    double maxDiscountPercent
+    double maxDiscountPercent,
+    int copperPerEmerald,
+    int ironPerEmerald,
+    int goldPerEmerald,
+    double monkSpawnRateMultiplier,
+    boolean monkSpawnInOverworld,
+    boolean monkSpawnInNether,
+    boolean monkSpawnInEnd,
+    double monkNetherRateMultiplier,
+    double monkEndRateMultiplier
 ) implements CustomPacketPayload {
     public static final Type<SyncConfigPayload> TYPE = new Type<>(Antidote.id("sync_config"));
 
@@ -38,6 +47,15 @@ public record SyncConfigPayload(
             buf.readDouble(),
             buf.readBoolean(),
             buf.readDouble(),
+            buf.readDouble(),
+            buf.readVarInt(),
+            buf.readVarInt(),
+            buf.readVarInt(),
+            buf.readDouble(),
+            buf.readBoolean(),
+            buf.readBoolean(),
+            buf.readBoolean(),
+            buf.readDouble(),
             buf.readDouble()
         );
     }
@@ -54,7 +72,16 @@ public record SyncConfigPayload(
             config.godTierItems != null ? config.godTierItems.priceMultiplier : 1.0,
             config.raidDiscount != null && config.raidDiscount.enabled,
             config.raidDiscount != null ? config.raidDiscount.discountPercentPerLevel : 20.0,
-            config.raidDiscount != null ? config.raidDiscount.maxDiscountPercent : 60.0
+            config.raidDiscount != null ? config.raidDiscount.maxDiscountPercent : 60.0,
+            config.exchange != null ? config.exchange.copperPerEmerald : 16,
+            config.exchange != null ? config.exchange.ironPerEmerald : 4,
+            config.exchange != null ? config.exchange.goldPerEmerald : 2,
+            config.wanderingMonk != null ? config.wanderingMonk.spawnRateMultiplier : 1.0,
+            config.wanderingMonk == null || config.wanderingMonk.spawnInOverworld,
+            config.wanderingMonk == null || config.wanderingMonk.spawnInNether,
+            config.wanderingMonk == null || config.wanderingMonk.spawnInEnd,
+            config.wanderingMonk != null ? config.wanderingMonk.netherRateMultiplier : 0.25,
+            config.wanderingMonk != null ? config.wanderingMonk.endRateMultiplier : 0.25
         );
     }
 
@@ -71,6 +98,15 @@ public record SyncConfigPayload(
         config.raidDiscount.enabled = this.raidDiscountEnabled;
         config.raidDiscount.discountPercentPerLevel = this.discountPercentPerLevel;
         config.raidDiscount.maxDiscountPercent = this.maxDiscountPercent;
+        config.exchange.copperPerEmerald = this.copperPerEmerald;
+        config.exchange.ironPerEmerald = this.ironPerEmerald;
+        config.exchange.goldPerEmerald = this.goldPerEmerald;
+        config.wanderingMonk.spawnRateMultiplier = this.monkSpawnRateMultiplier;
+        config.wanderingMonk.spawnInOverworld = this.monkSpawnInOverworld;
+        config.wanderingMonk.spawnInNether = this.monkSpawnInNether;
+        config.wanderingMonk.spawnInEnd = this.monkSpawnInEnd;
+        config.wanderingMonk.netherRateMultiplier = this.monkNetherRateMultiplier;
+        config.wanderingMonk.endRateMultiplier = this.monkEndRateMultiplier;
         return config;
     }
 
@@ -86,6 +122,15 @@ public record SyncConfigPayload(
         buf.writeBoolean(raidDiscountEnabled);
         buf.writeDouble(discountPercentPerLevel);
         buf.writeDouble(maxDiscountPercent);
+        buf.writeVarInt(copperPerEmerald);
+        buf.writeVarInt(ironPerEmerald);
+        buf.writeVarInt(goldPerEmerald);
+        buf.writeDouble(monkSpawnRateMultiplier);
+        buf.writeBoolean(monkSpawnInOverworld);
+        buf.writeBoolean(monkSpawnInNether);
+        buf.writeBoolean(monkSpawnInEnd);
+        buf.writeDouble(monkNetherRateMultiplier);
+        buf.writeDouble(monkEndRateMultiplier);
     }
 
     @Override
