@@ -38,7 +38,6 @@ public class GrandEnlightenmentItem extends Item {
             MinecraftServer server = serverLevel.getServer();
             if (server != null) {
                 CommandSourceStack source = server.createCommandSourceStack().withSuppressedOutput();
-                server.getCommands().performPrefixedCommand(source, "disability reset");
                 server.getCommands().performPrefixedCommand(source, "disability remove " + player.getScoreboardName() + " all");
 
                 serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,

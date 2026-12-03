@@ -222,14 +222,14 @@ All standard antidotes are shapeless crafting recipes that can be prepared in an
 
 ### Singleplayer / Client
 
-1. Download `antidote-1.3.3.jar` from GitHub Releases.
+1. Download `antidote-1.3.4.jar` from GitHub Releases.
 2. Ensure Fabric Loader 26.3, Fabric API, and the Disabilities mod are placed in your `.minecraft/mods` directory.
-3. Place `antidote-1.3.3.jar` into your `.minecraft/mods` directory.
+3. Place `antidote-1.3.4.jar` into your `.minecraft/mods` directory.
 
 ### Dedicated Server
 
 1. Install Fabric Loader on your dedicated server for Minecraft 26.3.
-2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.3.jar` into the server's `mods` directory.
+2. Place Fabric API, Disabilities mod jar, and `antidote-1.3.4.jar` into the server's `mods` directory.
 3. Antidote must be installed on both the server and connecting clients for complete synchronization of models, networking, translations, and particles.
 
 ---
@@ -244,7 +244,7 @@ cd antidote-mod
 ./gradlew build
 ```
 
-The compiled mod JAR will be located in `build/libs/antidote-1.3.3.jar`.
+The compiled mod JAR will be located in `build/libs/antidote-1.3.4.jar`.
 
 ---
 

@@ -78,7 +78,6 @@ public class SplashAntidoteItem extends Item {
                 .withSuppressedOutput();
 
             if (disabilityType == DisabilityType.GOD_ANTIDOTE) {
-                server.getCommands().performPrefixedCommand(source, "disability reset");
                 server.getCommands().performPrefixedCommand(source,
                     "disability remove " + player.getName().getString() + " all");
 
