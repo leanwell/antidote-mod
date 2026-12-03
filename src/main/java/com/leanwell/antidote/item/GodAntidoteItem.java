@@ -33,7 +33,6 @@ public class GodAntidoteItem extends AntidoteItem {
             CommandSourceStack source = server.createCommandSourceStack()
                 .withSuppressedOutput();
 
-            server.getCommands().performPrefixedCommand(source, "disability reset");
             server.getCommands().performPrefixedCommand(source,
                 "disability remove " + player.getName().getString() + " all");
 
